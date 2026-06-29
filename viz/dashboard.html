@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>stratum · coordination pass</title>
+<style>
+  :root {
+    --bg: #f7f6f3;
+    --surface: #ffffff;
+    --ink: #16140f;
+    --muted: #76726a;
+    --faint: #9a958c;
+    --line: #e4e1d9;
+    --line-strong: #d4d0c6;
+    --block: #b22a1f;
+    --review: #936000;
+    --warn: #2f5fb0;
+    --ok: #1f7a3d;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.6 var(--sans);
+  }
+  a { color: var(--warn); }
+  .page { max-width: 940px; margin: 0 auto; padding: 0 28px 96px; }
+
+  .masthead {
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    padding: 26px 0 14px; border-bottom: 1px solid var(--line-strong);
+  }
+  .wordmark { font-family: var(--mono); font-weight: 600; font-size: 15px; letter-spacing: -.2px; }
+  .wordmark .dot { color: var(--block); }
+  .masthead .kicker { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .masthead .runmeta {
+    margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--faint);
+  }
+
+  .verdict { padding: 22px 0 6px; }
+  .vrow { display: flex; align-items: center; gap: 10px; }
+  .glyph {
+    font-family: var(--mono); font-weight: 700; width: 20px; height: 20px;
+    display: inline-grid; place-items: center; font-size: 14px; line-height: 1;
+  }
+  .glyph.block { color: var(--block); }
+  .glyph.review { color: var(--review); }
+  .glyph.clear { color: var(--ok); }
+  .vlabel { font-family: var(--mono); font-weight: 700; font-size: 16px; letter-spacing: .3px; }
+  .vlabel.block { color: var(--block); }
+  .vlabel.review { color: var(--review); }
+  .vlabel.clear { color: var(--ok); }
+  .vtext { margin: 10px 0 0 30px; max-width: 62ch; color: var(--ink); }
+  .vtext em { font-style: normal; color: var(--block); font-weight: 600; }
+  .vmeta {
+    margin: 12px 0 0 30px; font-family: var(--mono); font-size: 12.5px; color: var(--muted);
+  }
+
+  .sec { margin: 38px 0 12px; display: flex; align-items: baseline; gap: 10px; }
+  .sec h2 {
+    font-family: var(--mono); font-size: 11px; font-weight: 600; letter-spacing: 1.4px;
+    text-transform: uppercase; color: var(--muted); margin: 0;
+  }
+  .sec .count { font-family: var(--mono); font-size: 11px; color: var(--faint); }
+  .sec::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  .checks { list-style: none; margin: 0; padding: 0; }
+  .check {
+    border: 1px solid var(--line); border-left-width: 3px; background: var(--surface);
+    border-radius: 3px; padding: 13px 16px; margin-bottom: 10px;
+  }
+  .check.block { border-left-color: var(--block); }
+  .check.review { border-left-color: var(--review); }
+  .check.warn { border-left-color: var(--warn); }
+  .chead { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; }
+  .kind {
+    font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--ink);
+    min-width: 84px;
+  }
+  .sevtag { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+  .sevtag.block { color: var(--block); }
+  .sevtag.review { color: var(--review); }
+  .sevtag.warn { color: var(--warn); }
+  .gittag {
+    font-family: var(--mono); font-size: 11px; padding: 1px 7px; border-radius: 10px;
+    border: 1px solid var(--line-strong); color: var(--muted);
+  }
+  .gittag.no { color: var(--block); border-color: #e7c4bf; background: #fdf4f3; }
+  .gittag.yes { color: var(--review); border-color: #e8d8a8; background: #fbf7ea; }
+  .ctitle { font-weight: 600; font-size: 14.5px; }
+  .cdetail { margin: 8px 0 0; color: #3a372f; max-width: 78ch; }
+  .cattr { margin-top: 9px; font-family: var(--mono); font-size: 12px; color: var(--faint); }
+  .cattr b { color: var(--muted); font-weight: 600; }
+  .cfix {
+    margin: 11px 0 0; padding-left: 13px; border-left: 2px solid var(--line);
+    color: var(--muted); font-size: 13px; max-width: 78ch;
+  }
+  .cfix span { font-family: var(--mono); font-size: 11px; color: var(--ink);
+    text-transform: uppercase; letter-spacing: .8px; margin-right: 7px; }
+
+  .win {
+    border: 1px solid var(--line); border-radius: 3px; background: var(--surface);
+    padding: 11px 14px; margin-bottom: 8px; font-family: var(--mono); font-size: 12.5px;
+  }
+  .win .cluster { color: var(--ink); }
+  .win .xv { color: var(--block); margin-left: 8px; }
+  .win .holders { margin-top: 6px; color: var(--muted); }
+
+  .timeline { list-style: none; margin: 0; padding: 0;
+    border: 1px solid var(--line); border-radius: 3px; background: var(--surface); }
+  .timeline li { display: flex; gap: 12px; align-items: baseline;
+    padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .timeline li:last-child { border-bottom: none; }
+  .timeline .t { font-family: var(--mono); font-size: 12px; color: var(--faint); width: 26px; }
+  .timeline .body { flex: 1; }
+  .timeline .task { font-weight: 600; }
+  .timeline .desc { color: var(--muted); font-size: 12.5px; }
+  .timeline .desc .files { font-family: var(--mono); color: var(--faint); }
+
+  .vendor { font-family: var(--mono); font-size: 12px; }
+  .vendor::before { content: "●"; font-size: 8px; vertical-align: middle; margin-right: 5px; }
+  .v-claude-code { color: #7a5c12; }
+  .v-cursor { color: #1f7a3d; }
+  .v-copilot { color: #2f5fb0; }
+  .v-devin { color: #b22a1f; }
+
+  table.risk { width: 100%; border-collapse: collapse; background: var(--surface);
+    border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  table.risk th, table.risk td { text-align: left; padding: 9px 14px; font-size: 13px;
+    border-bottom: 1px solid var(--line); }
+  table.risk tr:last-child td { border-bottom: none; }
+  table.risk th { font-family: var(--mono); font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+  table.risk td.num, table.risk td.file { font-family: var(--mono); font-size: 12.5px; }
+  .bar { height: 4px; background: #ece9e1; border-radius: 2px; width: 120px; }
+  .bar > span { display: block; height: 100%; background: var(--faint); border-radius: 2px; }
+  .bar.hot > span { background: var(--block); }
+  .watch { font-family: var(--mono); font-size: 11px; color: var(--block); letter-spacing: .5px; }
+
+  footer { margin-top: 44px; padding-top: 14px; border-top: 1px solid var(--line);
+    font-family: var(--mono); font-size: 11.5px; color: var(--faint); }
+  code { font-family: var(--mono); font-size: 12px; background: #efece4;
+    padding: 1px 5px; border-radius: 3px; }
+
+  @media (max-width: 620px) {
+    .masthead .runmeta { margin-left: 0; width: 100%; }
+    .bar { width: 80px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="masthead">
+    <span class="wordmark">stratum<span class="dot">.</span></span>
+    <span class="kicker">coordination pass</span>
+    <span class="runmeta" id="runmeta"></span>
+  </div>
+  <div id="app"></div>
+  <footer>
+    pre-receive hook · deterministic AST analysis over example_repo ·
+    open directly or <code>python3 -m http.server</code>
+  </footer>
+</div>
+
+<script src="run-data.js"></script>
+<script>
+const R = window.STRATUM_RUN;
+const app = document.getElementById("app");
+const GLYPH = { BLOCK: "\u2717", REVIEW: "\u0021", CLEAR: "\u2713" };
+
+function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function vendor(v){ return `<span class="vendor v-${v}">${esc(v)}</span>`; }
+
+if (!R) {
+  app.innerHTML = `<div class="check"><div class="ctitle">no run data</div>
+    <p class="cdetail">Run <code>python3 demo.py --json</code> to generate <code>run-data.js</code>, then reload.</p></div>`;
+} else {
+  render();
+}
+
+function render() {
+  const s = R.summary;
+  const v = s.verdict.toLowerCase();
+  document.getElementById("runmeta").textContent =
+    `example_repo · ${s.proposals} proposals · ${s.vendors.length} vendors`;
+
+  const out = [];
+
+  out.push(`
+    <div class="verdict">
+      <div class="vrow">
+        <span class="glyph ${v}">${GLYPH[s.verdict] || ""}</span>
+        <span class="vlabel ${v}">${s.verdict}</span>
+      </div>
+      <p class="vtext">${s.blocking} blocking conflict(s) detected — <em>${s.blocking_invisible_to_git} invisible to git</em>, which would merge them cleanly.</p>
+      <div class="vmeta">${s.conflicts} conflicts · clusters {${R.clusters.map(c=>c.join(", ")).join("} {")}}</div>
+    </div>`);
+
+  out.push(secLabel("conflicts", R.conflicts.length));
+  out.push(`<ul class="checks">`);
+  R.conflicts.forEach(c => {
+    const git = c.git_visible
+      ? `<span class="gittag yes">git-visible</span>`
+      : `<span class="gittag no">invisible to git</span>`;
+    out.push(`
+      <li class="check ${c.severity}">
+        <div class="chead">
+          <span class="kind">${esc(c.kind)}</span>
+          <span class="sevtag ${c.severity}">${esc(c.severity)}</span>
+          ${git}
+          <span class="ctitle">${esc(c.title)}</span>
+        </div>
+        <p class="cdetail">${esc(c.detail)}</p>
+        <div class="cattr"><b>agents</b> ${c.agents.map(esc).join(", ")} &nbsp;·&nbsp; <b>files</b> ${c.files.map(esc).join(", ")}</div>
+        <p class="cfix"><span>fix</span>${esc(c.resolution)}</p>
+      </li>`);
+  });
+  out.push(`</ul>`);
+
+  if (R.contentions.length) {
+    const seen = new Set(); const rows = [];
+    R.contentions.forEach(c => {
+      const k = c.cluster.join(",") + "|" + c.holders.map(h=>h.agent).sort().join(",");
+      if (seen.has(k)) return; seen.add(k);
+      rows.push(`
+        <div class="win">
+          <div class="cluster">cluster {${c.cluster.join(", ")}}${c.cross_vendor?`<span class="xv">cross-vendor</span>`:``}</div>
+          <div class="holders">${c.holders.map(h=>vendor(h.vendor)+" "+esc(h.agent)).join("&nbsp;&nbsp; ")}</div>
+        </div>`);
+    });
+    out.push(secLabel("coordination windows", rows.length));
+    out.push(rows.join(""));
+  }
+
+  out.push(secLabel("activity", R.proposals.length));
+  out.push(`<ul class="timeline">`);
+  R.proposals.forEach(p => {
+    out.push(`
+      <li>
+        <span class="t">t${p.timestamp}</span>
+        <div class="body">
+          <div class="task">${vendor(p.vendor)} &nbsp;${esc(p.task)}</div>
+          <div class="desc">${esc(p.intent)} · <span class="files">${p.files.join(", ")}</span></div>
+        </div>
+      </li>`);
+  });
+  out.push(`</ul>`);
+
+  out.push(secLabel("coupling / risk", null));
+  const max = Math.max(...R.risk.map(f=>f.coupling_score), 1);
+  out.push(`<table class="risk"><thead><tr>
+    <th>file</th><th>coupling</th><th>writes</th><th>vendors</th><th></th></tr></thead><tbody>`);
+  R.risk.forEach(f => {
+    out.push(`<tr>
+      <td class="file">${esc(f.path)}</td>
+      <td><div class="bar ${f.watch?'hot':''}"><span style="width:${Math.round(100*f.coupling_score/max)}%"></span></div></td>
+      <td class="num">${f.writes}</td>
+      <td class="num">${f.vendors.length}</td>
+      <td>${f.watch?`<span class="watch">WATCH</span>`:``}</td>
+    </tr>`);
+  });
+  out.push(`</tbody></table>`);
+
+  app.innerHTML = out.join("");
+}
+
+function secLabel(name, count) {
+  return `<div class="sec"><h2>${name}</h2>${count!=null?`<span class="count">${count}</span>`:``}</div>`;
+}
+</script>
+</body>
+</html>

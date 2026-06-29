@@ -1,0 +1,22 @@
+{
+  "decisions": [
+    {
+      "id": "STR-001",
+      "title": "Single cache abstraction",
+      "rule": "single_cache",
+      "decided_by": "eng-1",
+      "decided_at": "2026-04-02",
+      "rationale": "All caching must go through cache.get_cache(). A second, parallel cache creates split-brain consistency between agents and is forbidden.",
+      "applies_to_module": "cache"
+    },
+    {
+      "id": "STR-002",
+      "title": "Session payload is the cross-module contract",
+      "rule": "payload_contract",
+      "decided_by": "eng-1",
+      "decided_at": "2026-04-02",
+      "rationale": "The dict returned by tokens.decode_token is consumed across the auth cluster. Any field removed from the producer must be removed from every consumer in the same change.",
+      "applies_to_module": "tokens"
+    }
+  ]
+}
